@@ -16,6 +16,7 @@ func storageLockSuites(t *testing.T, factory framework.StorageLockTestFactory) {
 	framework.TestStorageLock_FairLockSemantics(t, factory)
 	framework.TestStorageLock_OwnershipSemantics(t, factory)
 	framework.TestStorageLock_LifecycleSemantics(t, factory)
+	framework.TestStorageLock_AtomicBatchSemantics(t, factory)
 }
 
 // TestMemoryStorageLockSemantics 对 MemoryStorage 运行完整的分布式锁语义测试

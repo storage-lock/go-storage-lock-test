@@ -33,6 +33,7 @@ func TestLocalBackends(t *testing.T) {
 		storage_lock.TestStorageLock_FairLockSemantics,
 		storage_lock.TestStorageLock_OwnershipSemantics,
 		storage_lock.TestStorageLock_LifecycleSemantics,
+		storage_lock.TestStorageLock_AtomicBatchSemantics,
 	}
 	for _, backend := range localBackends {
 		backend := backend
