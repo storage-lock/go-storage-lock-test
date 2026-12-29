@@ -35,3 +35,10 @@ _发布日期：2026-10-12_
 ## Unreleased
 
 - build: go mod tidy 同步 go-storage-lock v0.1.0
+- fix(test): 租期基线集中到 `TestLockOptions`（默认 3s，可用 `STORAGE_LOCK_TEST_LEASE`
+  放大），刷新间隔按核心要求的余量 `max(1s, 租期/3)` 精确收敛。此前
+  test_lease/test_ownership/test_advanced/test_fencing/test_tombstone/chaos 与
+  integration 的 12 个 factory 各自散落 3s/4.5s/2.2s 的硬编码，慢介质上会误判超时；
+  放大到 8s 时旧的 `refresh = lease/3` 还会因纳秒取整卡在余量校验边界上。
+- feat(docker): fake-s3 默认只绑 `127.0.0.1:9000`（`FAKE_S3_ADDR` 可覆盖），
+  不再默认对 `0.0.0.0` 监听；文档同步更新。
