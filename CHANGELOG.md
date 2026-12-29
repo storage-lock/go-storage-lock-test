@@ -32,7 +32,8 @@ _发布日期：2026-10-12_
 
 - build: 依赖改为已发布版本，移除本地 replace
 
-## Unreleased
+## v0.1.2
+_发布日期：2026-12-30_
 
 - build: go mod tidy 同步 go-storage-lock v0.1.0
 - fix(test): 租期基线集中到 `TestLockOptions`（默认 3s，可用 `STORAGE_LOCK_TEST_LEASE`
@@ -42,3 +43,4 @@ _发布日期：2026-10-12_
   放大到 8s 时旧的 `refresh = lease/3` 还会因纳秒取整卡在余量校验边界上。
 - feat(docker): fake-s3 默认只绑 `127.0.0.1:9000`（`FAKE_S3_ADDR` 可覆盖），
   不再默认对 `0.0.0.0` 监听；文档同步更新。
+
