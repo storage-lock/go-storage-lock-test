@@ -9,6 +9,7 @@ import (
 	"github.com/go-zookeeper/zk"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 	zookeeper_storage "github.com/storage-lock/go-zookeeper-storage"
 )
 
@@ -51,8 +52,8 @@ func (f *ZookeeperStorageFactory) CreateStorage(ctx context.Context, t *testing.
 
 func (f *ZookeeperStorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(f.storage, options)
 	if err != nil {

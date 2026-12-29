@@ -11,6 +11,7 @@ import (
 	mysql_storage "github.com/storage-lock/go-mysql-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 )
 
 // MysqlStorageFactory 为 MysqlStorage 实现 StorageLockTestFactory
@@ -48,8 +49,8 @@ func (f *MysqlStorageFactory) CreateStorage(ctx context.Context, t *testing.T) s
 
 func (f *MysqlStorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(f.storage, options)
 	if err != nil {

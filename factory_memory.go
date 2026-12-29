@@ -37,8 +37,9 @@ func (*MemoryStorageFactory) CloseStorageLock(context.Context, *testing.T, *stor
 
 func testLockOptions(lockID string) *storage_lock.StorageLockOptions {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockID)
-	options.LeaseExpireAfter = 3 * time.Second
-	options.LeaseRefreshInterval = time.Second
+	// 与框架基线共用一条租约时间线，负载高时由 STORAGE_LOCK_TEST_LEASE 统一放大。
+	options.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = 5 * time.Millisecond
 	return options
 }

@@ -9,6 +9,7 @@ import (
 	etcd_storage "github.com/storage-lock/go-etcd-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
@@ -53,8 +54,8 @@ func (f *EtcdStorageFactory) CreateStorage(ctx context.Context, t *testing.T) st
 
 func (f *EtcdStorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(f.storage, options)
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	memory_storage "github.com/storage-lock/go-memory-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 )
 
 // 混沌注入：对底层的 MemoryStorage 做代理，可以随时：
@@ -151,8 +152,8 @@ func newChaosLockWithOptions(lockId string, disableWatchDog bool) (*chaosStorage
 	inner := memory_storage.NewMemoryStorage()
 	chaos := &chaosStorage{inner: inner}
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = 3 * time.Second
-	options.LeaseRefreshInterval = time.Second
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = 10 * time.Millisecond
 	options.DisableWatchDog = disableWatchDog
 	lock, err := storage_lock.NewStorageLockWithOptions(chaos, options)
@@ -234,12 +235,14 @@ func TestChaosPauseDuringHold(t *testing.T) {
 		t.Fatal("owner A failed to acquire")
 	}
 
-	// 分区：所有操作卡死 5s > 租约 3s，A 的续租必然失败。
-	chaos.pause(5 * time.Second)
-	time.Sleep(1500 * time.Millisecond) // 让看门狗撞上分区
+	// 分区：所有操作卡死超过一个租期，A 的续租必然失败（按存储时间判定过期）。
+	lease := framework.TestLockOptions.LeaseExpireAfter
+	refresh := framework.TestLockOptions.LeaseRefreshInterval
+	chaos.pause(lease + refresh)
+	time.Sleep(refresh + 200*time.Millisecond) // 让看门狗撞上分区
 
 	// 分区恢复。
-	time.Sleep(3700 * time.Millisecond)
+	time.Sleep(lease)
 
 	// A 的续租应失败（锁已被视为过期/易主，旧 owner 不能再续租）。
 	if err := lock.Renew(ctx, ownerA); err == nil {
@@ -322,9 +325,9 @@ func TestChaosClockSkewBackward(t *testing.T) {
 	assertSingleHolder(t, ctx, chaos, "chaos-skew-back")
 
 	// 回拨消除后，A 的租约按真实时间正常过期，B 才能接管。
-	// A 从获取到此刻最多持有 ~4s（3s 租约 + 回拨期 0.5s + 余量），等 4.5s 确保过期。
+	// A 从获取到此刻最多持有 租约 + 回拨期 0.5s + 余量。
 	chaos.setTimeSkew(0)
-	time.Sleep(4500 * time.Millisecond)
+	time.Sleep(framework.LeaseExpiryWait())
 
 	tokenB := acquireWithFence(ctx, lock, ownerB)
 	if tokenB == 0 {
@@ -352,10 +355,10 @@ func TestChaosFlakyFailures(t *testing.T) {
 		t.Fatal("owner A failed to acquire")
 	}
 
-	// 注入 6 次失败，覆盖看门狗的若干轮续租（每秒 1 次，2.2s 内约 2-3 次），
-	// 剩余几次由后续操作消耗。注入太多会让"抖动耗尽"窗口拉长，反而等不到。
+	// 注入失败，覆盖看门狗的若干轮续租，剩余几次由后续操作消耗。
+	// 注入太多会让"抖动耗尽"窗口拉长，反而等不到。
 	chaos.failNext(6)
-	time.Sleep(2200 * time.Millisecond)
+	time.Sleep(framework.TestLockOptions.LeaseRefreshInterval * 2)
 
 	// 抖动耗尽后：要么 A 仍有效持有（看门狗恢复了续租），要么已过期可被接管。
 	// 两种都合法，但绝不能出现"两个有效持有者"或栅栏回退。

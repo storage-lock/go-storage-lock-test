@@ -38,6 +38,8 @@ package storage_lock
 
 import (
 	"context"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,10 +76,60 @@ type StorageLockTestFactory interface {
 // 测试用到的租约时间设置得比较短，以便快速测试过期场景：
 //   - LeaseExpireAfter: 3 秒（最短允许值）
 //   - LeaseRefreshInterval: 1 秒
-var TestLockOptions = storage_lock.StorageLockOptions{
-	LeaseExpireAfter:         time.Second * 3,
-	LeaseRefreshInterval:     time.Second * 1,
-	VersionMissRetryInterval: time.Millisecond * 100,
+//
+// 3 秒租约的余量只有 2 秒，存储时钟与调度抖动一小下就会让续租/重入撞上
+// ErrLeaseExpired。CI 或负载很高的机器上用 STORAGE_LOCK_TEST_LEASE 放大
+// 整条租约时间线（如 "8s"，此时刷新间隔取 1/3 并保证余量 ≥ max(1s, 租期/3)），
+// 语义不变、只是把时钟余量换成墙钟时间：
+//
+//	STORAGE_LOCK_TEST_LEASE=8s go test ./...
+var TestLockOptions = newTestLockOptions()
+
+// testLeaseScale 是 TestLockOptions 的租期与刷新间隔，供各 factory 对齐使用。
+func newTestLockOptions() storage_lock.StorageLockOptions {
+	lease := time.Second * 3
+	if raw := strings.TrimSpace(os.Getenv("STORAGE_LOCK_TEST_LEASE")); raw != "" {
+		if d, err := time.ParseDuration(raw); err == nil && d >= time.Second*3 {
+			lease = d
+		}
+	}
+	refresh := lease / 3
+	if refresh < time.Second {
+		refresh = time.Second
+	}
+	// 核心要求余量 (租期-刷新间隔) ≥ max(1s, 租期/3)。只靠"取 1/3"在放大后会差
+	// 1 个纳秒级取整而卡在边界上（例如 8s → 余量 5.33s，刚好小于 8/3+1s 的判定），
+	// 所以这里显式收敛到"余量恰好 ≥ 1/3 租期且 ≥ 1s"的刷新间隔。
+	margin := lease / 3
+	if margin < time.Second {
+		margin = time.Second
+	}
+	if lease-refresh < margin {
+		refresh = lease - margin
+	}
+	return storage_lock.StorageLockOptions{
+		LeaseExpireAfter:         lease,
+		LeaseRefreshInterval:     refresh,
+		VersionMissRetryInterval: time.Millisecond * 100,
+	}
+}
+
+// TestLeaseExpireAfter / TestLeaseRefreshInterval 让各个 factory 与基线保持一致，
+// 避免同一套用例在不同 factory 里用不同租期。
+func TestLeaseExpireAfter() time.Duration     { return TestLockOptions.LeaseExpireAfter }
+func TestLeaseRefreshInterval() time.Duration { return TestLockOptions.LeaseRefreshInterval }
+
+// LeaseExpiryWait 是"等一个无看门狗持有者的租约自然过期"所需的时间，
+// 与 TestLockOptions 的租期同步放大。
+func LeaseExpiryWait() time.Duration { return TestLockOptions.LeaseExpireAfter + time.Millisecond*500 }
+
+// ShortLeaseOptions 返回测试用的短租约配置（lockId 取自基线，未给则用默认）。
+func ShortLeaseOptions(lockId string) *storage_lock.StorageLockOptions {
+	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
+	options.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
+	options.VersionMissRetryInterval = time.Millisecond * 50
+	return options
 }
 
 // TestStorageLockSemantics 运行完整的分布式锁语义测试套件

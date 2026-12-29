@@ -9,6 +9,7 @@ import (
 	ledisdb_storage "github.com/storage-lock/go-ledisdb-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 )
 
 // LedisDBStorageFactory 为 LedisDBStorage 实现 StorageLockTestFactory
@@ -38,8 +39,8 @@ func (f *LedisDBStorageFactory) CreateStorage(ctx context.Context, t *testing.T)
 
 func (f *LedisDBStorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	// LedisDB 无服务端时钟（不支持 TIME），Capabilities 不声明 ReliableTime，
 	// 此处注入本地时间源兜底，对齐 memcache/mongo factory 的做法。

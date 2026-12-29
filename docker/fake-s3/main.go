@@ -1,13 +1,14 @@
 // 最小 S3 兼容服务，用于验证 storage-lock 的 S3 族存储实现。
 //
 // 只实现分布式锁测试真正用到的那部分 S3 API：
-//   HEAD /{bucket}             → BucketExists
-//   PUT  /{bucket}             → MakeBucket
-//   PUT  /{bucket}/{key}       → PutObject（支持 If-None-Match / If-Match）
-//   GET  /{bucket}/{key}       → GetObject
-//   HEAD /{bucket}/{key}       → StatObject
-//   DELETE /{bucket}/{key}     → RemoveObject
-//   GET  /{bucket}?list-type=2 → ListObjectsV2
+//
+//	HEAD /{bucket}             → BucketExists
+//	PUT  /{bucket}             → MakeBucket
+//	PUT  /{bucket}/{key}       → PutObject（支持 If-None-Match / If-Match）
+//	GET  /{bucket}/{key}       → GetObject
+//	HEAD /{bucket}/{key}       → StatObject
+//	DELETE /{bucket}/{key}     → RemoveObject
+//	GET  /{bucket}?list-type=2 → ListObjectsV2
 //
 // 条件写是**原子**的（单把互斥锁保护），这正是被测实现所依赖的语义：
 // If-None-Match: * 只有在对象不存在时写入；If-Match: <etag> 只有 ETag 匹配时覆盖。
@@ -24,6 +25,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,8 +33,8 @@ import (
 )
 
 type object struct {
-	data []byte
-	etag string
+	data  []byte
+	etag  string
 	mtime time.Time
 }
 
@@ -48,9 +50,18 @@ func etagOf(b []byte) string {
 	return `"` + hex.EncodeToString(sum[:]) + `"`
 }
 
+// listenAddr 默认只绑回环地址 127.0.0.1:9000（本仓红线：测试替身不得对公网监听）；
+// 需要换端口时用环境变量 FAKE_S3_ADDR（例如外接 docker 网络时设 0.0.0.0:9000）。
+func listenAddr() string {
+	if v := os.Getenv("FAKE_S3_ADDR"); v != "" {
+		return v
+	}
+	return "127.0.0.1:9000"
+}
+
 func main() {
 	s := newStore()
-	addr := ":9000"
+	addr := listenAddr()
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.EscapedPath()
@@ -91,7 +102,9 @@ func main() {
 // readBody 读取请求体，处理 AWS V4 流式签名（aws-chunked）编码。
 //
 // minio-go 上传时默认用 Content-Encoding: aws-chunked：每一块形如
-//   <hex 长度>;chunk-signature=<sig>\r\n<数据>\r\n
+//
+//	<hex 长度>;chunk-signature=<sig>\r\n<数据>\r\n
+//
 // 最后一块长度是 0。这里按块解码拼回原始内容，否则拿到的是被签名元数据污染的数据。
 func readBody(r *http.Request) ([]byte, error) {
 	raw, err := io.ReadAll(r.Body)

@@ -19,8 +19,8 @@ func testLeaseExpiration(t *testing.T, ctx context.Context, factory StorageLockT
 	// owner1 加锁后不续租，锁会在 LeaseExpireAfter 后自然过期
 	lockId := "test-LeaseExpiration"
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3 // 短租约，3秒过期
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter // 短租约基线，可用 STORAGE_LOCK_TEST_LEASE 放大
+	options.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 50
 	options.WatchDogFactory = &NoopWatchDogFactory{} // 不续租，模拟宕机
 
@@ -34,8 +34,8 @@ func testLeaseExpiration(t *testing.T, ctx context.Context, factory StorageLockT
 	assert.Nil(t, err, "owner1 should acquire lock")
 
 	// owner1 "宕机"：不调用 UnLock，NoopWatchDog 也不续租
-	// 等待租约自然过期（3秒 + 一点余量）
-	time.Sleep(time.Second*3 + time.Millisecond*500)
+	// 等待租约自然过期（LeaseExpireAfter + 一点余量）
+	time.Sleep(LeaseExpiryWait())
 
 	// owner2 现在应该能抢占过期的锁（走 lockExpired 路径）
 	owner2 := "owner-lease-2"
@@ -69,9 +69,9 @@ func testWatchDogRenewal(t *testing.T, ctx context.Context, factory StorageLockT
 	err := lock.Lock(ctx, owner)
 	assert.Nil(t, err)
 
-	// 等待时间超过 LeaseExpireAfter（3秒），如果看门狗正常工作，锁不会过期
-	// 等待 4.5 秒，期间看门狗应该续租 4 次左右
-	waitDuration := time.Millisecond * 4500
+	// 等待时间超过 LeaseExpireAfter，如果看门狗正常工作，锁不会过期
+	// 等待 1.5 倍租期，期间看门狗应该续租多次
+	waitDuration := TestLockOptions.LeaseExpireAfter * 3 / 2
 	time.Sleep(waitDuration)
 
 	// 检查存储中的锁，租约过期时间应该仍然在未来（被看门狗续租了）
@@ -105,8 +105,8 @@ func testWatchDogRenewal(t *testing.T, ctx context.Context, factory StorageLockT
 func createLockWithStorage(t *testing.T, ctx context.Context, factory StorageLockTestFactory, lockId string) (*storage_lock.StorageLock, storage.Storage, error) {
 	s := factory.CreateStorage(ctx, t)
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 50
 	lock, err := storage_lock.NewStorageLockWithOptions(s, options)
 	return lock, s, err

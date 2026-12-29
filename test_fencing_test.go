@@ -31,8 +31,8 @@ func testFencingTokenMonotonic(t *testing.T) {
 
 	newLock := func() *storage_lock.StorageLock {
 		options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-		options.LeaseExpireAfter = time.Second * 3 // 最小允许租约
-		options.LeaseRefreshInterval = time.Second * 1
+		options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+		options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 		options.VersionMissRetryInterval = time.Millisecond * 5
 		// 关键：用 NoopWatchDog，持锁后不续租，租约会自然过期，从而能被抢占
 		options.WatchDogFactory = &framework.NoopWatchDogFactory{}
@@ -55,8 +55,8 @@ func testFencingTokenMonotonic(t *testing.T) {
 	assert.Nil(t, err, "A 持锁期间应能取得栅栏令牌")
 	assert.True(t, tokenA > 0, "令牌应为正")
 
-	// 2. 等租约过期（LeaseExpireAfter=3s，NoopWatchDog 不续租）
-	time.Sleep(time.Second*3 + time.Millisecond*500)
+	// 2. 等租约过期（NoopWatchDog 不续租）
+	time.Sleep(framework.LeaseExpiryWait())
 
 	// 3. B 抢占过期锁，取栅栏令牌
 	err = lockB.Lock(ctx, ownerB)

@@ -11,6 +11,7 @@ import (
 	s3_storage "github.com/storage-lock/go-s3-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 )
 
 // S3StorageFactory 为 S3Storage 实现 StorageLockTestFactory
@@ -81,8 +82,8 @@ func (f *S3StorageFactory) CreateStorage(ctx context.Context, t *testing.T) stor
 
 func (f *S3StorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(f.storage, options)
 	if err != nil {

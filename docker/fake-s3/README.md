@@ -9,10 +9,11 @@ Docker Hub 上的 MinIO 镜像在部分网络下拉不到，这个单文件服�
 ```bash
 cd go-storage-lock-test/docker/fake-s3
 go build -o /tmp/fake-s3 .
-/tmp/fake-s3 .            # 默认监听 :9000
+/tmp/fake-s3 .            # 默认监听 127.0.0.1:9000（可用 FAKE_S3_ADDR 覆盖）
 
 # 然后按 S3 族测试的环境变量约定指向它
 export STORAGE_LOCK_S3_ENDPOINT=127.0.0.1:9000
+# 需要让 docker 里的客户端访问时：FAKE_S3_ADDR=0.0.0.0:9000 /tmp/fake-s3 . （仅限一次性本地测试）
 export STORAGE_LOCK_S3_ACCESS_KEY=minioadmin
 export STORAGE_LOCK_S3_SECRET_KEY=minioadmin
 ```

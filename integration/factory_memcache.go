@@ -10,6 +10,7 @@ import (
 	memcache_storage "github.com/storage-lock/go-memcache-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 )
 
 // MemcacheStorageFactory 为 MemcacheStorage 实现 StorageLockTestFactory
@@ -53,8 +54,8 @@ func (f *MemcacheStorageFactory) CreateStorage(ctx context.Context, t *testing.T
 
 func (f *MemcacheStorageFactory) NewStorageLock(ctx context.Context, t *testing.T, lockId string) *storage_lock.StorageLock {
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(f.storage, options)
 	if err != nil {

@@ -24,8 +24,8 @@ func testWatchDogDoesNotClobberStolenLock(t *testing.T, ctx context.Context, fac
 
 	// A 使用默认看门狗（会续租），短租约
 	optionsA := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	optionsA.LeaseExpireAfter = time.Second * 3
-	optionsA.LeaseRefreshInterval = time.Second * 1
+	optionsA.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	optionsA.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	optionsA.VersionMissRetryInterval = time.Millisecond * 5
 	lockA, err := storage_lock.NewStorageLockWithOptions(s, optionsA)
 	if err != nil {
@@ -53,7 +53,7 @@ func testWatchDogDoesNotClobberStolenLock(t *testing.T, ctx context.Context, fac
 		Version:         infoA.Version + 1,
 		LockCount:       1,
 		LockBeginTime:   infoA.LockBeginTime,
-		LeaseExpireTime: time.Now().Add(time.Second * 3),
+		LeaseExpireTime: time.Now().Add(TestLockOptions.LeaseExpireAfter),
 	}
 	err = s.UpdateWithVersion(ctx, lockId, infoA.Version, infoB.Version, infoB)
 	assert.Nil(t, err, "B should steal the lock via storage")
@@ -175,8 +175,8 @@ func testReentrantLockExpirationDuringHolding(t *testing.T, ctx context.Context,
 
 	// A 使用 NoopWatchDog（不续租），模拟 A 加锁后宕机
 	optionsA := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	optionsA.LeaseExpireAfter = time.Second * 3
-	optionsA.LeaseRefreshInterval = time.Second * 1
+	optionsA.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	optionsA.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	optionsA.VersionMissRetryInterval = time.Millisecond * 5
 	optionsA.WatchDogFactory = &NoopWatchDogFactory{}
 	lockA, err := storage_lock.NewStorageLockWithOptions(s, optionsA)
@@ -192,12 +192,12 @@ func testReentrantLockExpirationDuringHolding(t *testing.T, ctx context.Context,
 	assert.Nil(t, err)
 
 	// A 宕机，等待租约过期
-	time.Sleep(time.Second*3 + time.Millisecond*500)
+	time.Sleep(LeaseExpiryWait())
 
 	// B 抢占过期的锁
 	optionsB := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	optionsB.LeaseExpireAfter = time.Second * 3
-	optionsB.LeaseRefreshInterval = time.Second * 1
+	optionsB.LeaseExpireAfter = TestLockOptions.LeaseExpireAfter
+	optionsB.LeaseRefreshInterval = TestLockOptions.LeaseRefreshInterval
 	optionsB.VersionMissRetryInterval = time.Millisecond * 5
 	lockB, err := storage_lock.NewStorageLockWithOptions(s, optionsB)
 	if err != nil {

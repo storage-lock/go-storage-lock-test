@@ -8,6 +8,7 @@ import (
 	"github.com/storage-lock/go-memory-storage"
 	"github.com/storage-lock/go-storage"
 	storage_lock "github.com/storage-lock/go-storage-lock"
+	framework "github.com/storage-lock/go-storage-lock-test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -45,8 +46,8 @@ func testTombstoneReleasePath(t *testing.T) {
 
 	lockId := "test-TombstoneReleasePath"
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(s, options)
 	assert.Nil(t, err, "应能创建锁：CAS 满足、时间满足，不要求 AtomicDelete")
@@ -100,8 +101,8 @@ func testTombstoneRLockReclaim(t *testing.T) {
 
 	lockId := "test-TombstoneRLockReclaim"
 	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = time.Second * 3
-	options.LeaseRefreshInterval = time.Second * 1
+	options.LeaseExpireAfter = framework.TestLockOptions.LeaseExpireAfter
+	options.LeaseRefreshInterval = framework.TestLockOptions.LeaseRefreshInterval
 	options.VersionMissRetryInterval = time.Millisecond * 5
 	lock, err := storage_lock.NewStorageLockWithOptions(s, options)
 	assert.Nil(t, err)

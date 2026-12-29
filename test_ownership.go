@@ -237,7 +237,9 @@ func testOwnershipManualRenewal(t *testing.T, ctx context.Context, factory Stora
 	if err != nil {
 		t.Fatalf("decode before renew: %v", err)
 	}
-	time.Sleep(time.Second)
+	// 等租期过一小段再续租，确保续租后的到期时刻严格晚于续租前，
+	// 片段长度随租期缩放（最短租期 3s 时仍是原来的 1s）。
+	time.Sleep(TestLockOptions.LeaseExpireAfter / 3)
 	if err := lock.Renew(ctx, "owner"); err != nil {
 		t.Fatalf("renew: %v", err)
 	}
@@ -258,7 +260,8 @@ func testOwnershipManualRenewal(t *testing.T, ctx context.Context, factory Stora
 
 	// 等到续租前的那个过期时间已经过去，别人仍然拿不走。
 	// 用存储返回的时间而不是本机墙钟：有的存储时间只精确到秒，墙钟对不齐。
-	deadline := time.Now().Add(5 * time.Second)
+	// 预算随租期缩放：续租发生在锁后 1/3 租期，距续租前的过期点还有 2/3 租期。
+	deadline := time.Now().Add(TestLockOptions.LeaseExpireAfter + 3*time.Second)
 	for {
 		now, err := s.GetTime(ctx)
 		if err != nil {
@@ -338,13 +341,11 @@ func testOwnershipLostCancelsWork(t *testing.T, ctx context.Context, factory Sto
 	}
 }
 
-const leaseExpiryWait = 3500 * time.Millisecond
+// 等一个无看门狗持有者的租约自然过期所需的时间，与框架基线同步放大。
+var leaseExpiryWait = LeaseExpiryWait()
 
-// shortLeaseOptions 返回测试用的短租约配置。3 秒是框架允许的最短租期。
+// shortLeaseOptions 返回测试用的短租约配置。3 秒是框架允许的最短租期，
+// 负载高的机器上由 STORAGE_LOCK_TEST_LEASE 统一放大（见 TestLockOptions）。
 func shortLeaseOptions(lockId string) *storage_lock.StorageLockOptions {
-	options := storage_lock.NewStorageLockOptionsWithLockId(lockId)
-	options.LeaseExpireAfter = 3 * time.Second
-	options.LeaseRefreshInterval = time.Second
-	options.VersionMissRetryInterval = 50 * time.Millisecond
-	return options
+	return ShortLeaseOptions(lockId)
 }
