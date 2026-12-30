@@ -30,7 +30,7 @@ require (
 	github.com/storage-lock/go-leveldb-storage v0.1.1
 	github.com/storage-lock/go-mariadb-storage v0.1.2
 	github.com/storage-lock/go-memcache-storage v0.1.1
-	github.com/storage-lock/go-memory-storage v0.0.1
+	github.com/storage-lock/go-memory-storage v0.1.1
 	github.com/storage-lock/go-minio-storage v0.1.1
 	github.com/storage-lock/go-mongodb-storage v0.1.2
 	github.com/storage-lock/go-moosefs-storage v0.1.1
@@ -52,7 +52,7 @@ require (
 	github.com/storage-lock/go-sqlite3-storage v0.2.2
 	github.com/storage-lock/go-sqlserver-storage v0.1.2
 	github.com/storage-lock/go-storage v0.2.0
-	github.com/storage-lock/go-storage-lock-test v0.1.2
+	github.com/storage-lock/go-storage-lock-test v0.1.3
 	github.com/storage-lock/go-sybase-storage v0.1.2
 	github.com/storage-lock/go-teradata-storage v0.1.2
 	github.com/storage-lock/go-tidb-storage v0.1.2

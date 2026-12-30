@@ -10,6 +10,9 @@ _发布日期：2026-12-30_
   `no tests to run`）。改为两段执行并在末尾打印 49 个后端的覆盖清单。
 - `backends/` 补全 `go.sum` 与 sqlite 驱动，`GOWORK=off go build ./...` 不再
   `missing go.sum entry`；sqlite3 后端在纯 Go 构建下也能跑（modernc 驱动别名注册）。
+- 嵌套模块 `backends/`、`integration/` 的 go.mod 跟上框架自身版本（`go-storage-lock-test v0.1.2→v0.1.3`、
+  `go-storage v0.1.0→v0.2.0`、`go-storage-lock v0.1.0→v0.3.8`），`GOWORK=off go test ./...`
+  在三个模块各自可跑。
 - 注册后端漏跑第 7 个语义套件 `TestStorageLock_AtomicBatchSemantics`（`registry.go` 只挂 6 个），
   现 memory/filesystem/kv/leveldb/http/sqlite3 的 `MultiLockAllOrNothing` /
   `MultiLockReleaseIsAtomic` 都会真实执行。
