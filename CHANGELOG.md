@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### 修复
+
+- `run-all.sh` 现在真正跑 49 个注册后端：此前只执行 `go test .`（根模块），
+  而注册后端都在嵌套模块 `backends/` 里，从未被跑到（`-run TestRegisteredBackends` 实测
+  `no tests to run`）。改为两段执行并在末尾打印 49 个后端的覆盖清单。
+- `backends/` 补全 `go.sum` 与 sqlite 驱动，`GOWORK=off go build ./...` 不再
+  `missing go.sum entry`；sqlite3 后端在纯 Go 构建下也能跑（modernc 驱动别名注册）。
+
 ## v0.1.0
 _发布日期：2026-11-18_
 
