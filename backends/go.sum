@@ -241,12 +241,12 @@ github.com/storage-lock/go-sqlite3-storage v0.2.2 h1:jOSfWlApl6DwCahJai2pBiywMrf
 github.com/storage-lock/go-sqlite3-storage v0.2.2/go.mod h1:l+V9GgQU3W9bhsSI/DATdj1Ksre6+XSGA8XWllY3DGE=
 github.com/storage-lock/go-sqlserver-storage v0.1.2 h1:TxW7I4sHKS4JHso2NjrNekVZP9xxsE/Ujz2ziIv3Vtw=
 github.com/storage-lock/go-sqlserver-storage v0.1.2/go.mod h1:ytdcOuCUF8WSJoy0ldkw0a/sh3zmz5y6rNh5j0Jk2/0=
-github.com/storage-lock/go-storage v0.1.1 h1:NRput8kY0CnZ0Q/om1rO1nD6WHs6JsV+zGm8tOo0gHM=
-github.com/storage-lock/go-storage v0.1.1/go.mod h1:dadPDy/3aiXNNgGcbqOCZ48Bafo8tHQl3ybhwKZ4I0o=
+github.com/storage-lock/go-storage v0.2.0 h1:PQKolbuJCJ85Kh3BZo0Bvzi50hT9BS7xJ/s/K/uyRAk=
+github.com/storage-lock/go-storage v0.2.0/go.mod h1:dadPDy/3aiXNNgGcbqOCZ48Bafo8tHQl3ybhwKZ4I0o=
 github.com/storage-lock/go-storage-events v0.0.8 h1:LEHEquFf7E+KhM/357w+nXY1/+N0EZeCiZMZhkMNQJI=
 github.com/storage-lock/go-storage-events v0.0.8/go.mod h1:vGFyJHNIrBNAb7bRXHBWBYTWL1m22svGLYwkTc1k3L0=
-github.com/storage-lock/go-storage-lock v0.3.2 h1:KKg1pugEQytAWcon1SfDBBg4c2Glw4GrKX1omGZWpkw=
-github.com/storage-lock/go-storage-lock v0.3.2/go.mod h1:LdZizDx1Jc2zVEkhEDMNbcZ767W3cWvKxwWpqfbh6vo=
+github.com/storage-lock/go-storage-lock v0.3.8 h1:ad6/ZmvWCEAs0UltpdU2oozglDBJyQE/fWdmGncM/5k=
+github.com/storage-lock/go-storage-lock v0.3.8/go.mod h1:LdZizDx1Jc2zVEkhEDMNbcZ767W3cWvKxwWpqfbh6vo=
 github.com/storage-lock/go-storage-lock-test v0.1.2 h1:xhdGSIf2iWfLDt1fEExJ5IiScrRTCawDmOkM+ElV0w0=
 github.com/storage-lock/go-storage-lock-test v0.1.2/go.mod h1:59m3CiCuceDdzaLKDuoh+GuyYjJY6a9p848XvVizA84=
 github.com/storage-lock/go-storage-test-helper v0.0.5 h1:LTFISNvUdOADz8GiVePJRlLBH9YCac50dTgEAddOh/c=
