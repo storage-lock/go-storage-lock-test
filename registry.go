@@ -75,6 +75,7 @@ func TestRegisteredBackends(t *testing.T) {
 		TestStorageLock_FairLockSemantics,
 		TestStorageLock_OwnershipSemantics,
 		TestStorageLock_LifecycleSemantics,
+		TestStorageLock_AtomicBatchSemantics,
 	}
 	for _, backend := range backends {
 		backend := backend
