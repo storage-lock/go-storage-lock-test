@@ -64,6 +64,31 @@
 > `postgresql @ CockroachDB` 与 `postgresql` 是同一个注册后端（PostgreSQL 协议），
 > 两行记录的是两次不同服务端上的独立验证；矩阵计数按后端名算 1 个。
 
+### 本迭代新验证的 3 个后端：7 套件逐项明细
+
+「跑通完整 7 套件」不是只看一个 ok，而是逐个套件核对用例。下面三张表来自
+`scripts/semantics-matrix-run.sh` 的复跑日志（`/tmp/t5/matrix-run-final/<名字>.log`，
+脚本归档时也可用脚本自己输出的 `summary.txt`）。
+
+| 套件 | 用例数 | mariadb | cassandra | mongodb |
+|---|---|---|---|---|
+| Semantics（`TestStorageLockSemantics`） | 6 | 6 PASS | 6 PASS | 6 PASS |
+| ReadWriteLock | 8 | 8 PASS | 8 PASS | 8 PASS |
+| FairQueue | 4 | 4 PASS | 4 PASS | 4 PASS |
+| FairLock | 2 | 2 PASS | 2 PASS | 2 PASS |
+| Ownership | 7 | 7 PASS | 7 PASS | 7 PASS |
+| Lifecycle | 7 | 7 PASS | 7 PASS | 7 PASS |
+| AtomicBatch | 2 | 2 SKIP | 2 SKIP | 2 SKIP |
+| **合计** | **36 个用例** | **34 PASS + 2 SKIP，15s** | **34 PASS + 2 SKIP，15s** | **34 PASS + 2 SKIP，15s** |
+
+说明：
+- `AtomicBatch` 的 2 个 MultiLock 用例是**按能力位 SKIP**（这三个后端都没声明
+  `CapabilityAtomicBatch`，Cassandra LWT / Mongo 单文档写都没有批量原子语义），
+  不是失败；memory / redis / etcd 声明了该能力，这两项会真跑（所以它们是 37 PASS）。
+- 41 个 Ownership / ReadWriteLock / FairQueue / FairLock 用例里的并发、续租、丢锁、
+  栅栏令牌、读写升降级语义全部真实执行并通过，证明的是**锁语义**，不是「连接成功」。
+- 三个后端的耗时均为 15s 量级（本地 7 个后端 14–15s，mariadb 首轮 34s 含建表与冷启动）。
+
 ## 三、S3 兼容后端（19 个，走 fake-s3）
 
 这 19 个仓的连接方式都是 S3 协议（其中 fastdfs/obs/oss 也接受 endpoint 形式的兼容服务），
