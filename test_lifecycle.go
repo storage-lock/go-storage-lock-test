@@ -3,6 +3,7 @@ package storage_lock
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -256,6 +257,10 @@ func testLifecycleReadLockContention(t *testing.T, ctx context.Context, factory 
 	const readers = 5
 	started := make(chan struct{}, readers)
 	release := make(chan struct{})
+	// 子 goroutine 里绝不能调用 t.Errorf/t.Fatal：父测试提前返回时会在别的 goroutine 里
+	// 触发 "panic: Fail in goroutine after ... has completed"。错误统一经 readerErrs
+	// 上报，等 wg.Wait() 结束后由父测试汇总断言。
+	readerErrs := make(chan error, 2*readers)
 	var wg sync.WaitGroup
 	for i := 0; i < readers; i++ {
 		wg.Add(1)
@@ -263,13 +268,13 @@ func testLifecycleReadLockContention(t *testing.T, ctx context.Context, factory 
 			defer wg.Done()
 			owner := "reader-" + itoa(id)
 			if err := lock.RLock(ctx, owner); err != nil {
-				t.Errorf("reader %d: %v", id, err)
+				readerErrs <- fmt.Errorf("reader %d: %w", id, err)
 				return
 			}
 			started <- struct{}{}
 			<-release
 			if err := lock.RUnLock(ctx, owner); err != nil {
-				t.Errorf("reader %d release: %v", id, err)
+				readerErrs <- fmt.Errorf("reader %d release: %w", id, err)
 			}
 		}(i)
 	}
@@ -290,6 +295,10 @@ func testLifecycleReadLockContention(t *testing.T, ctx context.Context, factory 
 	}
 	close(release)
 	wg.Wait()
+	close(readerErrs)
+	for err := range readerErrs {
+		t.Errorf("reader 上报: %v", err)
+	}
 	if err := waitResult(t, writerDone); err != nil {
 		t.Fatalf("读者全部离开后写者应拿到锁: %v", err)
 	}
