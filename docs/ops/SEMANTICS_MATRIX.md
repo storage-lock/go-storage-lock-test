@@ -128,7 +128,7 @@
 | S3 兼容（fake-s3） | 19 | s3 族 16 + fastdfs + obs + oss |
 | **合计有真实 PASS 证据** | **41** | 41 / 49 = 83.7% |
 | 仅编译（未验证） | 8 | access / dameng / db2 / oracle / snowflake / sqlserver / sybase / teradata |
-| **注册后端总数** | **49** | 与 `grep -ho 'RegisterBackend("[^"]*"' backends/*.go` 的 49 条一致 |
+| **注册后端总数** | **49** | 与 `grep -ho 'RegisterBackend("[^"]*"' backends/*.go` 的 49 条一致；一致性由 `scripts/check_semantics_matrix.py` 自动校验（退出码非 0 即名册与文档不符），`go test ./...` 全程为绿 |
 
 ## 六、不稳定项与已知限制（如实记录，未灰掉）
 

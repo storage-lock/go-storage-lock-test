@@ -8,4 +8,4 @@
 
 ## ops
 
-- [`ops/SEMANTICS_MATRIX.md`](ops/SEMANTICS_MATRIX.md) — 49 个注册后端逐个的真实验证状态（哪些在真实服务上跑过完整锁语义套件、哪些只是编译通过）、本轮由验证暴露并修复的缺陷、以及已知的不稳定项与复现命令。
+- [`ops/SEMANTICS_MATRIX.md`](ops/SEMANTICS_MATRIX.md) — 49 个注册后端逐个的真实验证状态（哪些在真实服务上跑过完整锁语义套件、哪些只是编译通过）、本轮由验证暴露并修复的缺陷、以及已知的不稳定项与复现命令。名册一致性由 [`scripts/check_semantics_matrix.py`](../scripts/check_semantics_matrix.py) 自动校验。
