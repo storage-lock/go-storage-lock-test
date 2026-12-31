@@ -57,7 +57,7 @@
 | percona | `storage_lock_percona` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 32.60s（与 oceanbase 合跑） | `percona_ob.log` |
 | oceanbase | `storage_lock_oceanbase` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 同上 | `percona_ob.log` |
 | tidb | `storage_lock_tidb` | docker | `sl-tidb`（pingcap/tidb:v7.5.0，127.0.0.1:14000，unistore 单机） | 35 PASS + 2 SKIP | 14.58s | `round-sql.log` |
-| cassandra | `storage_lock_cassandra` | docker | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP | 15.2–16.2s（3 轮 validate 全 PASS） | `mariadb_cassandra.log`、`bdb3w8vm6` |
+| cassandra | `storage_lock_cassandra` | docker（真实 docker 验证） | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP（共 37）；Scylla/Cassandra LWT 无批量原子语义，`CapabilityAtomicBatch` 未声明，两个 MultiLock 用例按设计 SKIP | 15.1–16.2s（3 轮 validate 均 PASS） | `t1-validate-1.log`（35 PASS + 2 SKIP）、`mariadb_cassandra.log`、`bdb3w8vm6` |
 | firebird | `storage_lock_firebird` | docker | `sl-firebird`（firebirdsql/firebird:5，127.0.0.1:13050） | 35 PASS + 2 SKIP | 23.49s（首轮 16.58s） | `round-sql.log` |
 | dynamodb | `storage_lock_dynamodb` | ddb-local | DynamoDB Local（Java，127.0.0.1:18000，`-inMemory`） | 35 PASS + 2 SKIP | 15.73s | `dynamodb.log` |
 
