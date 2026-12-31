@@ -245,7 +245,9 @@ tail -1 /tmp/t5/same-mysql-iso-*.log
 # （/tmp/t5/same-mysql-a.log、same-mysql-b.log）
 ```
 
-一键跑矩阵里能起服务的后端（工作区根目录 `scripts/semantics-matrix-run.sh`）：
+一键跑矩阵里能起服务的后端。脚本本体随仓库版本化在本仓
+`scripts/semantics-matrix-run.sh`；工作区根目录的 `scripts/semantics-matrix-run.sh` 只是
+转发入口（同一个脚本内部按自身位置定位 `backends/` 与 `go.work`，两种调用方式都能跑）：
 
 ```bash
 cd /home/cc11001100/github/storage-lock
