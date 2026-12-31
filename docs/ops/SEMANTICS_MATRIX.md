@@ -31,7 +31,7 @@
 | filesystem | 无 | 本地 | 无（临时目录 flock） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
 | sqlite3 | 无 | 本地 | 无（modernc 纯 Go 驱动） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
 | leveldb | 无 | 本地 | 无（临时目录） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
-| rocksdb | 无 | 本地 | 无（临时目录，CGO） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
+| rocksdb | `storage_lock_rocksdb` | 本地 | 无（临时目录，CGO） | 35 PASS + 2 SKIP | 15s | `matrix-run-final/rocksdb.log` |
 | kv | 无 | 本地 | 无（内存 KV） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
 | http | 无 | 本地 | httptest 起的本地 HTTP 服务 | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
 
@@ -46,18 +46,18 @@
 |---|---|---|---|---|---|---|
 | redis | `storage_lock_redis` | docker | `sl-redis-main`（redis:7-alpine，127.0.0.1:16381） | 37 PASS | 13.44s | `round-sql.log` |
 | etcd | `storage_lock_etcd` | docker | `docker-etcd-1`（etcd v3.5，127.0.0.1:2379） | 37 PASS | 17.03s | `round-sql.log` |
-| mongodb | `storage_lock_mongodb` | docker | `sl-mongo-main`（mongo:7，127.0.0.1:37017） | 35 PASS + 2 SKIP | 14.27s | `round-sql.log` |
+| mongodb | `storage_lock_mongodb` | docker | `sl-mongo-main`（mongo:7，127.0.0.1:37017） | 35 PASS + 2 SKIP | 14.27s（`round-sql.log`）/ 15s（脚本复跑） | `round-sql.log`、`matrix-run-final/mongodb.log` |
 | zookeeper | `storage_lock_zookeeper` | docker | `docker-zookeeper-1`（cp-zookeeper 7.4，127.0.0.1:2181） | 35 PASS + 2 SKIP | 14.30s | `round-sql.log` |
 | memcache | `storage_lock_memcache` | docker | `docker-memcached-1`（memcached 1.6，127.0.0.1:11212） | 35 PASS + 2 SKIP | 14.36s | `round-sql.log` |
 | ledisdb | `storage_lock_ledisdb` | docker | `sl-ledisdb`（ledisdb，127.0.0.1:16380） | 35 PASS + 2 SKIP | 14.06s | `round-sql.log` |
 | mysql | `storage_lock_mysql` | docker | `sl-mysql-main`（mysql:8.0，127.0.0.1:13309，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.5–17.5s（见「不稳定项」） | `round-sql.log`、`mysql-hunt-*.log` |
 | postgresql | `storage_lock_postgresql` | docker | `docker-postgresql-1`（postgres:15，127.0.0.1:15432，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.61s | `round-sql.log` |
 | postgresql @ CockroachDB | `storage_lock_postgresql` | docker | `sl-cockroach`（cockroach v23.1.20，127.0.0.1:16257，`--insecure`） | 35 PASS + 2 SKIP | 27.50s | `cockroach.log` |
-| mariadb | `storage_lock_mariadb` | docker | `sl-mariadb`（mariadb:10.11，127.0.0.1:13310，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.16s | `round-sql.log` |
+| mariadb | `storage_lock_mariadb` | docker | `sl-mariadb`（mariadb:10.11，127.0.0.1:13310，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.16s（`round-sql.log`）/ 14.5–16s（脚本复跑） | `round-sql.log`、`matrix-run-final/mariadb.log` |
 | percona | `storage_lock_percona` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 32.60s（与 oceanbase 合跑） | `percona_ob.log` |
 | oceanbase | `storage_lock_oceanbase` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 同上 | `percona_ob.log` |
 | tidb | `storage_lock_tidb` | docker | `sl-tidb`（pingcap/tidb:v7.5.0，127.0.0.1:14000，unistore 单机） | 35 PASS + 2 SKIP | 14.58s | `round-sql.log` |
-| cassandra | `storage_lock_cassandra` | docker（真实 docker 验证） | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP（共 37）；Scylla/Cassandra LWT 无批量原子语义，`CapabilityAtomicBatch` 未声明，两个 MultiLock 用例按设计 SKIP | 15.1–16.2s（3 轮 validate 均 PASS） | `t1-validate-1.log`（35 PASS + 2 SKIP）、`mariadb_cassandra.log`、`bdb3w8vm6` |
+| cassandra | `storage_lock_cassandra` | docker（真实 docker 验证） | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP（共 37）；Scylla/Cassandra LWT 无批量原子语义，`CapabilityAtomicBatch` 未声明，两个 MultiLock 用例按设计 SKIP | 15.1–16.2s（3 轮 validate + 脚本复跑均 PASS） | `t1-validate-1.log`、`matrix-run-final/cassandra.log`、`mariadb_cassandra.log`、`bdb3w8vm6` |
 | firebird | `storage_lock_firebird` | docker | `sl-firebird`（firebirdsql/firebird:5，127.0.0.1:13050） | 35 PASS + 2 SKIP | 23.49s（首轮 16.58s） | `round-sql.log` |
 | dynamodb | `storage_lock_dynamodb` | ddb-local | DynamoDB Local（Java，127.0.0.1:18000，`-inMemory`） | 35 PASS + 2 SKIP | 15.73s | `dynamodb.log` |
 
@@ -163,6 +163,11 @@
    不冒充独立介质验证。
 4. **8 家 SQL 方言仅编译**：驱动缺失或服务端不可得，见第四节。
 
+5. **`backends/rocksdb.go` 有 build tag `storage_lock_rocksdb`**：矩阵早期版本把它记成「无 tag」，
+   实测不带 tag 时 `-run 'TestRegisteredBackends/rocksdb'` 只会输出 `no tests to run`（不算验证）。
+   复现脚本 `scripts/semantics-matrix-run.sh` 已按 tag 表跑，7 个本地后端全部真跑通过。
+   跑矩阵请用脚本，不要手抄 `-run` 命令，否则很容易把「没编译进去」误当成「已验证」。
+
 ## 七、本轮修复（由真实验证暴露出来的缺陷）
 
 | 仓 | 缺陷 | 根因 | 版本 |
@@ -215,4 +220,27 @@ tail -1 /tmp/t5/same-mysql-iso-*.log
 # （/tmp/t5/same-mysql-a.log、same-mysql-b.log）
 ```
 
-一键跑矩阵里所有能起服务的后端：见 `scripts/semantics-matrix-run.sh`（工作区根目录 `scripts/` 下）。
+一键跑矩阵里能起服务的后端（工作区根目录 `scripts/semantics-matrix-run.sh`）：
+
+```bash
+cd /home/cc11001100/github/storage-lock
+
+# 1) 看清单与每个后端需要的环境变量
+bash scripts/semantics-matrix-run.sh --list
+
+# 2) 默认清单：本地 7 个 + mariadb + cassandra + mongodb（只跑环境变量已设置的）
+STORAGE_LOCK_MARIADB_DSN='root:rootpass@tcp(127.0.0.1:13310)/storage_lock_test?parseTime=true' \
+STORAGE_LOCK_CASSANDRA_HOSTS=127.0.0.1:9042 STORAGE_LOCK_CASSANDRA_KEYSPACE=storage_lock \
+STORAGE_LOCK_MONGO_URI='mongodb://127.0.0.1:37017' \
+bash scripts/semantics-matrix-run.sh
+
+# 3) 再叠其它真实服务（redis / etcd / mysql / postgresql / zookeeper / memcache /
+#    ledisdb / tidb / firebird / dynamodb / s3），同样按已设置的变量跑
+bash scripts/semantics-matrix-run.sh --all
+```
+
+脚本逐后端打印 `BACKEND <名字> STATUS=ok|fail|empty|skip-env PASS=<n> SKIP=<n> TIME=<s> LOG=<路径>`，
+日志落在 `/tmp/storage-lock-semantics/<时间戳>/`（可用 `OUT_DIR` 覆盖），结尾归档到该目录的
+`summary.txt`。计数口径与本文件一致（35 PASS = 34 个用例 + 1 个后端父行）。
+达标时输出 `NEW_BACKENDS_PASS>=3 ✓` 且退出码 0；不达标只输出 `NEW_BACKENDS_PASS=<n> 未达标`
+并返回非 0，所以 `... | grep -q 'NEW_BACKENDS_PASS>=3'` 只在真正达标时为真。
