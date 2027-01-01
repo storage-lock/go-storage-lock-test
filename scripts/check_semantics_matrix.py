@@ -11,6 +11,8 @@
   2. 文档里出现的后端行没有凭空多出来的名字（不在注册名单里的名字视为笔误）。
   3. 每个后端行都写了「验证方式」列（本地 / docker / fake-s3 / ddb-local / 仅编译），
      不允许空着或写「已支持」这类无依据的说法。
+  4. 每个后端行的最后一列是「Health」列，取值只能是 ✅（有真实探活测试）/ ○（已实现但
+     本机无服务端，仅编译与零值守卫）/ —（未实现）。不允许留空或写「已支持」「TODO」。
 
 退出码 0 表示一致；任何不一致打印明细并返回 1。
 """
@@ -24,6 +26,7 @@ BACKENDS_DIR = REPO / "backends"
 DOC = REPO / "docs" / "ops" / "SEMANTICS_MATRIX.md"
 
 VALID_MODES = ("本地", "docker", "fake-s3", "ddb-local", "仅编译")
+VALID_HEALTH = ("✅", "○", "—")
 
 
 def registered_names() -> list[str]:
@@ -74,6 +77,9 @@ def main() -> int:
         mode = cols[2]
         if not any(v in mode for v in VALID_MODES):
             problems.append(f"{name} 的验证方式列无法识别：{mode!r}")
+        health = cols[-1]
+        if health not in VALID_HEALTH:
+            problems.append(f"{name} 的 Health 列无法识别：{health!r}（只允许 ✅ / ○ / —）")
 
     print(f"注册后端（去重）：{len(reg)} 个；文档后端行：{len(rows)} 行")
     if verbose:
@@ -86,7 +92,11 @@ def main() -> int:
             print(f"  - {p}")
         return 1
 
-    print("OK：注册名单 {0}/{0} 与文档一致，验证方式列都有依据。".format(len(reg)))
+    by_health: dict[str, int] = {}
+    for name, line in rows.items():
+        by_health[line.strip().strip("|").split("|")[-1].strip()] = by_health.get(line.strip().strip("|").split("|")[-1].strip(), 0) + 1
+    print("Health 列分布：" + "，".join(f"{k} {v} 个" for k, v in sorted(by_health.items())))
+    print("OK：注册名单 {0}/{0} 与文档一致，验证方式列与 Health 列都有依据。".format(len(reg)))
     return 0
 
 
