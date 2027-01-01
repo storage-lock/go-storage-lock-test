@@ -2,7 +2,7 @@
 
 本文件回答一个问题：**`backends/` 里注册的 49 个存储后端，哪些真的在真实服务上跑过完整锁语义套件？**
 
-- 更新日期：2027-01-01
+- 更新日期：2027-01-01（Health 列：2027-01-01 第二轮迭代补入）
 - 结论一句话：**41 个后端有真实服务上的 PASS 证据**（其中 19 个走 S3 兼容 fake-s3），
   7 个是无外部依赖的本地后端，**仅剩 8 个 SQL 方言仓因为 Go 驱动未引入 backends 模块而只能保证「编译通过」**。
 - 与上一版（2026-12-30）的差别：此前只有「编译通过」一条证据的有 34 个，本轮把能起服务的都跑通了，
@@ -19,21 +19,41 @@
 | 子测试 | `--- PASS: TestRegisteredBackends/<名字>/...` 的条数；`+N SKIP` 表示该后端未声明 `CapabilityAtomicBatch`，`MultiLockAllOrNothing` / `MultiLockReleaseIsAtomic` 两项按能力跳过。**同一后端出现过 37 与 35 两种计数**（memory / redis / etcd 的能力位下两项会真跑），这是套件按能力位分支，属预期 |
 | 耗时 | 单后端 `go test -run ...` 的总耗时（含建表/清理） |
 | 日志 | 证据文件（本机 `/tmp/t5/` 下，未入库） |
+| Health | 是否实现 `storage.HealthCheckable`（`Health(ctx) error` 存储级探活）。✅ = 有**真实服务/真实介质上的探活 PASS 测试**（连得上返回 nil、连接池 Shutdown 后报错、零值不 panic）；○ = 已实现但本机没有服务端，只验证编译与零值守卫；— = 未实现 |
 
 **判定口径：** 只有「`go test` 输出 `ok` 且该后端下面每个非 SKIP 子测试都 PASS」才算「真实验证」。
 `SKIP` 只允许出现在两个 MultiLock 用例（能力位未声明），其它任何 SKIP 都视为未验证。
+
+## 〇、Health 列：哪些后端能回答「你还活着吗」
+
+`storage.HealthCheckable`（`Health(ctx) error`）是可选的**存储级探活**接口：HTTP 服务的
+`/health` 通过类型断言发现它，真的摸一次存储（SQL 用 `PingContext`、redis 用 `PING`、
+etcd 用 endpoint status、zk 用 `Exists(rootPath)`、mongodb 用 `ping`、cassandra 用
+一次 `SELECT ... LIMIT 1`、leveldb 用一次前缀 key 读），而不是只回一句「进程还活着」。
+
+| 状态 | 含义 | 后端 |
+|---|---|---|
+| ✅ 已实现且有真实探活测试 | 连得上返回 `nil`；把底层连接池/客户端关掉之后必须返回错误；零值（未初始化）不得 panic —— 三条都有测试断言 | memory / filesystem / sqlite3 / leveldb / redis / etcd / mongodb / zookeeper / mysql / postgresql / mariadb / percona / oceanbase / tidb / cassandra / firebird |
+| ○ 已实现，本机无服务端 | 经嵌入 `*SqlBasedStorage` 得到 Health，只验证编译与零值守卫 | access / dameng / db2 / oracle / snowflake / sqlserver / sybase / teradata |
+| — 未实现 | 调用方类型断言失败，`/health` 不会因它变红 | rocksdb / kv / http / memcache / ledisdb / dynamodb / 全部 19 个 S3 兼容后端 |
+
+> 第二轮迭代（2027-01-01）新增 8 个真实探活后端：mariadb / tidb / percona / oceanbase /
+> firebird（方言经基类嵌入）+ mongodb / cassandra / leveldb / zookeeper（各自实现）。
+> 过程中修掉一个高危缺陷：`SqlBasedStorage.Health` 在 nil 接收者上解引用 `x.options`
+> 会 SIGSEGV，一个 `/health` 请求就能把服务进程打挂——已发 `go-sql-based-storage v0.1.6`
+> 并让 16 个方言仓依赖它。
 
 ## 一、本地后端（7 个，不需要任何外部服务）
 
 | 后端 | build tag | 验证方式 | 依赖 | 子测试 | 耗时 | 日志 |
 |---|---|---|---|---|---|---|
-| memory | 无 | 本地 | 无（进程内） | 37 PASS | 全套 163s 内 | `matrix2.log` |
-| filesystem | 无 | 本地 | 无（临时目录 flock） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
-| sqlite3 | 无 | 本地 | 无（modernc 纯 Go 驱动） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
-| leveldb | 无 | 本地 | 无（临时目录） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
-| rocksdb | `storage_lock_rocksdb` | 本地 | 无（临时目录，CGO） | 35 PASS + 2 SKIP | 15s | `matrix-run-final/rocksdb.log` |
-| kv | 无 | 本地 | 无（内存 KV） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
-| http | 无 | 本地 | httptest 起的本地 HTTP 服务 | 35 PASS + 2 SKIP | 同上 | `matrix2.log` |
+| memory | 无 | 本地 | 无（进程内） | 37 PASS | 全套 163s 内 | `matrix2.log` | ✅ |
+| filesystem | 无 | 本地 | 无（临时目录 flock） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` | ✅ |
+| sqlite3 | 无 | 本地 | 无（modernc 纯 Go 驱动） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` | ✅ |
+| leveldb | 无 | 本地 | 无（临时目录） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` | ✅ |
+| rocksdb | `storage_lock_rocksdb` | 本地 | 无（临时目录，CGO） | 35 PASS + 2 SKIP | 15s | `matrix-run-final/rocksdb.log` | — |
+| kv | 无 | 本地 | 无（内存 KV） | 35 PASS + 2 SKIP | 同上 | `matrix2.log` | — |
+| http | 无 | 本地 | httptest 起的本地 HTTP 服务 | 35 PASS + 2 SKIP | 同上 | `matrix2.log` | — |
 
 > memory / redis / etcd 的计数是 37 而不是 35，因为这三个实现了 `CapabilityAtomicBatch`，
 > 两个 MultiLock 用例真跑并 PASS。
@@ -44,22 +64,22 @@
 
 | 后端 | build tag | 验证方式 | 依赖 | 子测试 | 耗时 | 日志 |
 |---|---|---|---|---|---|---|
-| redis | `storage_lock_redis` | docker | `sl-redis-main`（redis:7-alpine，127.0.0.1:16381） | 37 PASS | 13.44s | `round-sql.log` |
-| etcd | `storage_lock_etcd` | docker | `docker-etcd-1`（etcd v3.5，127.0.0.1:2379） | 37 PASS | 17.03s | `round-sql.log` |
-| mongodb | `storage_lock_mongodb` | docker | `sl-mongo-main`（mongo:7，127.0.0.1:37017） | 35 PASS + 2 SKIP | 14.27s（`round-sql.log`）/ 15s（脚本复跑） | `round-sql.log`、`matrix-run-final/mongodb.log` |
-| zookeeper | `storage_lock_zookeeper` | docker | `docker-zookeeper-1`（cp-zookeeper 7.4，127.0.0.1:2181） | 35 PASS + 2 SKIP | 14.30s | `round-sql.log` |
-| memcache | `storage_lock_memcache` | docker | `docker-memcached-1`（memcached 1.6，127.0.0.1:11212） | 35 PASS + 2 SKIP | 14.36s | `round-sql.log` |
-| ledisdb | `storage_lock_ledisdb` | docker | `sl-ledisdb`（ledisdb，127.0.0.1:16380） | 35 PASS + 2 SKIP | 14.06s | `round-sql.log` |
-| mysql | `storage_lock_mysql` | docker | `sl-mysql-main`（mysql:8.0，127.0.0.1:13309，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.5–17.5s（见「不稳定项」） | `round-sql.log`、`mysql-hunt-*.log` |
-| postgresql | `storage_lock_postgresql` | docker | `docker-postgresql-1`（postgres:15，127.0.0.1:15432，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.61s | `round-sql.log` |
+| redis | `storage_lock_redis` | docker | `sl-redis-main`（redis:7-alpine，127.0.0.1:16381） | 37 PASS | 13.44s | `round-sql.log` | ✅ |
+| etcd | `storage_lock_etcd` | docker | `docker-etcd-1`（etcd v3.5，127.0.0.1:2379） | 37 PASS | 17.03s | `round-sql.log` | ✅ |
+| mongodb | `storage_lock_mongodb` | docker | `sl-mongo-main`（mongo:7，127.0.0.1:37017） | 35 PASS + 2 SKIP | 14.27s（`round-sql.log`）/ 15s（脚本复跑） | `round-sql.log`、`matrix-run-final/mongodb.log` | ✅ |
+| zookeeper | `storage_lock_zookeeper` | docker | `docker-zookeeper-1`（cp-zookeeper 7.4，127.0.0.1:2181） | 35 PASS + 2 SKIP | 14.30s | `round-sql.log` | ✅ |
+| memcache | `storage_lock_memcache` | docker | `docker-memcached-1`（memcached 1.6，127.0.0.1:11212） | 35 PASS + 2 SKIP | 14.36s | `round-sql.log` | — |
+| ledisdb | `storage_lock_ledisdb` | docker | `sl-ledisdb`（ledisdb，127.0.0.1:16380） | 35 PASS + 2 SKIP | 14.06s | `round-sql.log` | — |
+| mysql | `storage_lock_mysql` | docker | `sl-mysql-main`（mysql:8.0，127.0.0.1:13309，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.5–17.5s（见「不稳定项」） | `round-sql.log`、`mysql-hunt-*.log` | ✅ |
+| postgresql | `storage_lock_postgresql` | docker | `docker-postgresql-1`（postgres:15，127.0.0.1:15432，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.61s | `round-sql.log` | ✅ |
 | postgresql @ CockroachDB | `storage_lock_postgresql` | docker | `sl-cockroach`（cockroach v23.1.20，127.0.0.1:16257，`--insecure`） | 35 PASS + 2 SKIP | 27.50s | `cockroach.log` |
-| mariadb | `storage_lock_mariadb` | docker | `sl-mariadb`（mariadb:10.11，127.0.0.1:13310，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.16s（`round-sql.log`）/ 14.5–16s（脚本复跑） | `round-sql.log`、`matrix-run-final/mariadb.log` |
-| percona | `storage_lock_percona` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 32.60s（与 oceanbase 合跑） | `percona_ob.log` |
-| oceanbase | `storage_lock_oceanbase` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 同上 | `percona_ob.log` |
-| tidb | `storage_lock_tidb` | docker | `sl-tidb`（pingcap/tidb:v7.5.0，127.0.0.1:14000，unistore 单机） | 35 PASS + 2 SKIP | 14.58s | `round-sql.log` |
-| cassandra | `storage_lock_cassandra` | docker（真实 docker 验证） | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP（共 37）；Scylla/Cassandra LWT 无批量原子语义，`CapabilityAtomicBatch` 未声明，两个 MultiLock 用例按设计 SKIP | 15.1–16.2s（3 轮 validate + 脚本复跑均 PASS） | `t1-validate-1.log`、`matrix-run-final/cassandra.log`、`mariadb_cassandra.log`、`bdb3w8vm6` |
-| firebird | `storage_lock_firebird` | docker | `sl-firebird`（firebirdsql/firebird:5，127.0.0.1:13050） | 35 PASS + 2 SKIP | 23.49s（首轮 16.58s） | `round-sql.log` |
-| dynamodb | `storage_lock_dynamodb` | ddb-local | DynamoDB Local（Java，127.0.0.1:18000，`-inMemory`） | 35 PASS + 2 SKIP | 15.73s | `dynamodb.log` |
+| mariadb | `storage_lock_mariadb` | docker | `sl-mariadb`（mariadb:10.11，127.0.0.1:13310，库 `storage_lock_test`） | 35 PASS + 2 SKIP | 14.16s（`round-sql.log`）/ 14.5–16s（脚本复跑） | `round-sql.log`、`matrix-run-final/mariadb.log` | ✅ |
+| percona | `storage_lock_percona` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 32.60s（与 oceanbase 合跑） | `percona_ob.log` | ✅ |
+| oceanbase | `storage_lock_oceanbase` | docker（复用 mariadb 实例） | `sl-mariadb`（127.0.0.1:13310） | 35 PASS + 2 SKIP | 同上 | `percona_ob.log` | ✅ |
+| tidb | `storage_lock_tidb` | docker | `sl-tidb`（pingcap/tidb:v7.5.0，127.0.0.1:14000，unistore 单机） | 35 PASS + 2 SKIP | 14.58s | `round-sql.log` | ✅ |
+| cassandra | `storage_lock_cassandra` | docker（真实 docker 验证） | `sl-cassandra`（cassandra:4.1，127.0.0.1:9042，keyspace `storage_lock`） | 35 PASS + 2 SKIP（共 37）；Scylla/Cassandra LWT 无批量原子语义，`CapabilityAtomicBatch` 未声明，两个 MultiLock 用例按设计 SKIP | 15.1–16.2s（3 轮 validate + 脚本复跑均 PASS） | `t1-validate-1.log`、`matrix-run-final/cassandra.log`、`mariadb_cassandra.log`、`bdb3w8vm6` | ✅ |
+| firebird | `storage_lock_firebird` | docker | `sl-firebird`（firebirdsql/firebird:5，127.0.0.1:13050） | 35 PASS + 2 SKIP | 23.49s（首轮 16.58s） | `round-sql.log` | ✅ |
+| dynamodb | `storage_lock_dynamodb` | ddb-local | DynamoDB Local（Java，127.0.0.1:18000，`-inMemory`） | 35 PASS + 2 SKIP | 15.73s | `dynamodb.log` | — |
 
 > `postgresql @ CockroachDB` 与 `postgresql` 是同一个注册后端（PostgreSQL 协议），
 > 两行记录的是两次不同服务端上的独立验证；矩阵计数按后端名算 1 个。
@@ -98,25 +118,25 @@
 
 | 后端 | build tag | 验证方式 | 依赖 | 子测试 | 耗时 | 日志 |
 |---|---|---|---|---|---|---|
-| s3 | `storage_lock_s3` | fake-s3 | fake-s3 127.0.0.1:9000 | 35 PASS + 2 SKIP | 16 家合跑 230.94s | `s3family.log` |
-| minio | `storage_lock_minio` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| ceph | `storage_lock_ceph` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| glusterfs | `storage_lock_glusterfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| hdfs | `storage_lock_hdfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| juicefs | `storage_lock_juicefs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| kodo | `storage_lock_kodo` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| ks3 | `storage_lock_ks3` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| leofs | `storage_lock_leofs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| moosefs | `storage_lock_moosefs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| objectbased | `storage_lock_objectbased` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| qingcloud | `storage_lock_qingcloud` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| riaks2 | `storage_lock_riaks2` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| us3 | `storage_lock_us3` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| uss | `storage_lock_uss` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| zenko | `storage_lock_zenko` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` |
-| fastdfs | `storage_lock_fastdfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 14.17s | `fastdfs.log` |
-| obs | `storage_lock_obs` | fake-s3 | 同上（`STORAGE_LOCK_OBS_ENDPOINT=127.0.0.1:9000`） | 35 PASS + 2 SKIP | 与 oss 合跑 29.97s | `obs_oss.log` |
-| oss | `storage_lock_oss` | fake-s3 | 同上（`STORAGE_LOCK_OSS_ENDPOINT=127.0.0.1:9000`） | 35 PASS + 2 SKIP | 同上 | `obs_oss.log` |
+| s3 | `storage_lock_s3` | fake-s3 | fake-s3 127.0.0.1:9000 | 35 PASS + 2 SKIP | 16 家合跑 230.94s | `s3family.log` | — |
+| minio | `storage_lock_minio` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| ceph | `storage_lock_ceph` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| glusterfs | `storage_lock_glusterfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| hdfs | `storage_lock_hdfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| juicefs | `storage_lock_juicefs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| kodo | `storage_lock_kodo` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| ks3 | `storage_lock_ks3` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| leofs | `storage_lock_leofs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| moosefs | `storage_lock_moosefs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| objectbased | `storage_lock_objectbased` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| qingcloud | `storage_lock_qingcloud` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| riaks2 | `storage_lock_riaks2` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| us3 | `storage_lock_us3` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| uss | `storage_lock_uss` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| zenko | `storage_lock_zenko` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 同上 | `s3family.log` | — |
+| fastdfs | `storage_lock_fastdfs` | fake-s3 | 同上 | 35 PASS + 2 SKIP | 14.17s | `fastdfs.log` | — |
+| obs | `storage_lock_obs` | fake-s3 | 同上（`STORAGE_LOCK_OBS_ENDPOINT=127.0.0.1:9000`） | 35 PASS + 2 SKIP | 与 oss 合跑 29.97s | `obs_oss.log` | — |
+| oss | `storage_lock_oss` | fake-s3 | 同上（`STORAGE_LOCK_OSS_ENDPOINT=127.0.0.1:9000`） | 35 PASS + 2 SKIP | 同上 | `obs_oss.log` | — |
 
 > 这些仓的名字是云厂商品牌，但本轮没有厂商凭据，验证的是「S3 兼容实现 + 条件写语义」这层。
 > 各仓的条件写代码路径与 s3 仓共用，fake-s3 对 If-None-Match/If-Match 的行为按 S3 规范实现。
@@ -129,16 +149,21 @@
 即**失败点在驱动注册，还没走到方言 SQL**。因此这些行不能算「语义验证」，
 也不能算「方言有问题」——它们是**未验证**。
 
+Health 列的 `○` 同理：这 8 个方言经嵌入 `*SqlBasedStorage` 确实拿到了 `Health` 方法，
+但本机没有对应服务端，只能验证「编译通过 + 零值不 panic」；表里的真实验证仍是 `仅编译`。
+本机有真实服务端的方言（mariadb / percona / oceanbase / tidb / firebird / mysql / postgresql）
+才是 `✅`。
+
 | 后端 | build tag | 验证方式 | 未验证原因（实测错误原文） | 日志 |
 |---|---|---|---|---|
-| access | `storage_lock_access` | 仅编译 | `sql: unknown driver "access"`（无可用 Go 驱动/ODBC） | `sqlfamily.log` |
-| dameng | `storage_lock_dameng` | 仅编译 | `sql: unknown driver "dm"`（达梦驱动需私有分发） | `sqlfamily.log` |
-| db2 | `storage_lock_db2` | 仅编译 | `sql: unknown driver "go_ibm_db"`（需 IBM CLI 运行时） | `sqlfamily.log` |
-| oracle | `storage_lock_oracle` | 仅编译 | `sql: unknown driver "godror"`（需 Oracle Instant Client） | `sqlfamily.log` |
-| snowflake | `storage_lock_snowflake` | 仅编译 | `sql: unknown driver "snowflake"`（需真实账号） | `sqlfamily.log` |
-| sqlserver | `storage_lock_sqlserver` | 仅编译 | `mcr.microsoft.com` 不可达，镜像拉取超时（143），无服务端可连 | `bp5567h31` |
-| sybase | `storage_lock_sybase` | 仅编译 | `sql: unknown driver "sybase"`（ASE 驱动需私有分发） | `sqlfamily.log` |
-| teradata | `storage_lock_teradata` | 仅编译 | `sql: unknown driver "teradata"`（需 Teradata 服务端） | `sqlfamily.log` |
+| access | `storage_lock_access` | 仅编译 | `sql: unknown driver "access"`（无可用 Go 驱动/ODBC） | `sqlfamily.log` | ○ |
+| dameng | `storage_lock_dameng` | 仅编译 | `sql: unknown driver "dm"`（达梦驱动需私有分发） | `sqlfamily.log` | ○ |
+| db2 | `storage_lock_db2` | 仅编译 | `sql: unknown driver "go_ibm_db"`（需 IBM CLI 运行时） | `sqlfamily.log` | ○ |
+| oracle | `storage_lock_oracle` | 仅编译 | `sql: unknown driver "godror"`（需 Oracle Instant Client） | `sqlfamily.log` | ○ |
+| snowflake | `storage_lock_snowflake` | 仅编译 | `sql: unknown driver "snowflake"`（需真实账号） | `sqlfamily.log` | ○ |
+| sqlserver | `storage_lock_sqlserver` | 仅编译 | `mcr.microsoft.com` 不可达，镜像拉取超时（143），无服务端可连 | `bp5567h31` | ○ |
+| sybase | `storage_lock_sybase` | 仅编译 | `sql: unknown driver "sybase"`（ASE 驱动需私有分发） | `sqlfamily.log` | ○ |
+| teradata | `storage_lock_teradata` | 仅编译 | `sql: unknown driver "teradata"`（需 Teradata 服务端） | `sqlfamily.log` | ○ |
 
 > sqlserver 的情况特殊：驱动（go-mssqldb）已在 backends 引入，缺的是**服务端**。
 > `mcr.microsoft.com/mssql/server` 三次拉取均超时，Docker Hub 上的 `microsoft/mssql-server-linux`
